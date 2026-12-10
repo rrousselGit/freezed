@@ -102,6 +102,10 @@ class DeepCloneableProperty {
 
       final parameter = parameterNode.declaredFragment!.element;
 
+      // The copyWith object is callable, so a deep copy getter named `call`
+      // would clash with its `call` method.
+      if (parameter.name == 'call') continue;
+
       final parameterType = parameter.type;
       if (parameterType is! InterfaceType) continue;
       final typeElement = parameterType.element;
