@@ -16,6 +16,28 @@ void main() {
     expect(newValue, isNull);
   });
 
+  test('copyWith works with a freezed field named call', () {
+    final event = CallRejectedEvent(
+      call: CallResponse(cid: 'a'),
+      callCid: 'a',
+    );
+
+    expect(
+      event.copyWith(call: CallResponse(cid: 'b')),
+      CallRejectedEvent(
+        call: CallResponse(cid: 'b'),
+        callCid: 'a',
+      ),
+    );
+    expect(
+      event.copyWith.call(callCid: 'b'),
+      CallRejectedEvent(
+        call: CallResponse(cid: 'a'),
+        callCid: 'b',
+      ),
+    );
+  });
+
   test('has no issue', () async {
     final main = await resolveSources(
       readAllSourcesFromFilesystem: true,
