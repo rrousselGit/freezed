@@ -28,9 +28,14 @@ extension DartTypeX on DartType {
 extension BaseOrFinalElement on Element? {
   /// Whether this is a `base`/`final` type, or a `sealed` one inheriting that
   /// restriction from its supertypes.
-  bool get isBaseOrFinal {
+  bool get isBaseOrFinal => _isBaseOrFinal({});
+
+  bool _isBaseOrFinal(Set<Element?> visited) {
+    if (!visited.add(this)) return false;
+
     return switch (this) {
-      TypeAliasElement(:final aliasedType) => aliasedType.element.isBaseOrFinal,
+      TypeAliasElement(:final aliasedType) =>
+        aliasedType.element._isBaseOrFinal(visited),
       ClassElement(isBase: true) ||
       ClassElement(isFinal: true) ||
       MixinElement(isBase: true) => true,
@@ -46,7 +51,7 @@ extension BaseOrFinalElement on Element? {
           ?supertype,
           ...interfaces,
           ...mixins,
-        ].any((e) => e.element.isBaseOrFinal),
+        ].any((e) => e.element._isBaseOrFinal(visited)),
       _ => false,
     };
   }

@@ -127,13 +127,7 @@ final class A<T> extends DecoratedMixin<T> {
   // Before Dart 3, `final class` is a syntax error, and the modifiers of SDK
   // types are ignored.
   test('libraries older than Dart 3', () async {
-    final readerWriter = TestReaderWriter(rootPackage: 'a');
-    await readerWriter.testing.loadIsolateSources();
-
-    await testBuilder(
-      freezed(BuilderOptions.empty),
-      {
-        'a|lib/a.dart': r'''
+    await expectGenerated(r'''
 // @dart=2.19
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -148,14 +142,35 @@ abstract class A with _$A {
   @Implements<MapEntry<int, int>>()
   const factory A(int key, int value) = _A;
 }
-''',
-      },
-      outputs: {
-        'a|lib/a.freezed.dart': decodedMatches(
-          contains('\nclass _A implements A, MapEntry<int, int> {'),
-        ),
-      },
-      readerWriter: readerWriter,
-    );
+''', contains('\nclass _A implements A, MapEntry<int, int> {'));
   });
+
+  test('sealed types sharing many ancestors', () async {
+    await expectGenerated('''
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'a.freezed.dart';
+
+sealed class S0 {}
+sealed class S1 implements S0 {}
+${[for (var i = 2; i <= 100; i++) 'sealed class S$i implements S${i - 1}, S${i - 2} {}'].join('\n')}
+
+@freezed
+sealed class A with _\$A implements S100 {
+  const factory A(int value) = _A;
+}
+''', contains('\nclass _A implements A {'));
+  });
+}
+
+Future<void> expectGenerated(String source, Matcher matcher) async {
+  final readerWriter = TestReaderWriter(rootPackage: 'a');
+  await readerWriter.testing.loadIsolateSources();
+
+  await testBuilder(
+    freezed(BuilderOptions.empty),
+    {'a|lib/a.dart': source},
+    outputs: {'a|lib/a.freezed.dart': decodedMatches(matcher)},
+    readerWriter: readerWriter,
+  );
 }
