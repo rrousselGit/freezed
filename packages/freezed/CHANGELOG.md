@@ -1,3 +1,7 @@
+## Unreleased patch
+
+- Fixed generated classes not compiling when the annotated class, or a type used with `@With`/`@Implements`, is `base` or `final`.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

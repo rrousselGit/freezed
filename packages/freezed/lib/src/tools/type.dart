@@ -25,6 +25,46 @@ extension DartTypeX on DartType {
   }
 }
 
+extension BaseOrFinalElement on Element? {
+  /// Whether this is a `base`/`final` type, or a `sealed` one inheriting that
+  /// restriction from its supertypes.
+  bool get isBaseOrFinal {
+    return switch (this) {
+      TypeAliasElement(:final aliasedType) => aliasedType.element.isBaseOrFinal,
+      ClassElement(isBase: true) ||
+      ClassElement(isFinal: true) ||
+      MixinElement(isBase: true) => true,
+      // The analyzer misses inherited restrictions if the supertype is declared
+      // after its subtype.
+      ClassElement(
+        isSealed: true,
+        :final supertype,
+        :final interfaces,
+        :final mixins,
+      ) =>
+        [
+          ?supertype,
+          ...interfaces,
+          ...mixins,
+        ].any((e) => e.element.isBaseOrFinal),
+      _ => false,
+    };
+  }
+}
+
+/// Finds the element of a type written as source code, such as `prefix.Foo<T>`.
+Element? lookupTypeElement(LibraryElement library, String source) {
+  final names = source.split('<').first.split('.').map((e) => e.trim());
+
+  var scope = library.firstFragment.scope;
+  Element? element;
+  for (final name in names) {
+    element = scope.lookup(name).getter;
+    if (element is PrefixElement) scope = element.scope;
+  }
+  return element;
+}
+
 /// Returns the [Element] for a given [DartType]
 ///
 /// this is usually type.element, except if it is a typedef then it is

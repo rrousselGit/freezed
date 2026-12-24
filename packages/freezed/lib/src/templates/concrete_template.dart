@@ -1,3 +1,4 @@
+import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer_buffer/analyzer_buffer.dart';
@@ -45,7 +46,7 @@ class Concrete {
 /// @nodoc
 $jsonSerializable
 ${constructor.decorators.join('\n')}
-class ${constructor.redirectedName}${data.genericsDefinitionTemplate} $_concreteSuper {
+${_classModifier}class ${constructor.redirectedName}${data.genericsDefinitionTemplate} $_concreteSuper {
   $_concreteConstructor
   $_concreteFromJsonConstructor
 
@@ -58,6 +59,18 @@ ${methods(data, globalData, properties: constructor.properties, name: constructo
 ${copyWith?.interface ?? ''}
 ${copyWith?.concreteImpl(constructor.parameters) ?? ''}
 ''';
+  }
+
+  // Dart requires subtypes of base/final types to be base, final or sealed.
+  String get _classModifier {
+    if (!data.library.featureSet.isEnabled(Feature.class_modifiers)) return '';
+
+    final hasBaseOrFinalSupertype =
+        data.isBaseOrFinal ||
+        constructor.withDecorators.any((e) => e.element.isBaseOrFinal) ||
+        constructor.implementsDecorators.any((e) => e.element.isBaseOrFinal);
+
+    return hasBaseOrFinalSupertype ? 'final ' : '';
   }
 
   String _jsonSerializable() {
