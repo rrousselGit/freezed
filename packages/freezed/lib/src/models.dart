@@ -472,7 +472,7 @@ class ImplementsAnnotation {
 }
 
 class WithAnnotation {
-  WithAnnotation({required this.type});
+  WithAnnotation({required this.type, this.overridesToString = false});
 
   static Iterable<WithAnnotation> parseAll(
     ConstructorElement constructor,
@@ -485,17 +485,19 @@ class WithAnnotation {
       if (stringType?.isNull == false) {
         yield WithAnnotation(type: stringType!.toStringValue()!);
       } else {
+        final type = (object.type! as InterfaceType).typeArguments.single;
+        final element = type.element;
         yield WithAnnotation(
-          type: resolveFullTypeStringFrom(
-            constructor.library,
-            (object.type! as InterfaceType).typeArguments.single,
-          ),
+          type: resolveFullTypeStringFrom(constructor.library, type),
+          overridesToString:
+              element is InterfaceElement && element.overridesToString,
         );
       }
     }
   }
 
   final String type;
+  final bool overridesToString;
 }
 
 class AssertAnnotation {
@@ -626,6 +628,29 @@ class Class {
         'Classes using extends/with must define a MyClass._() constructor.',
         element: declaration.declaredFragment?.element,
         node: declaration.extendsClause ?? declaration.withClause,
+      );
+    }
+
+    if (privateCtor == null &&
+        !configs.asString &&
+        declaration.declaredFragment!.element.overridesToString &&
+        constructors.any(
+          (ctor) =>
+              ctor.isSynthetic &&
+              ctor.withDecorators.none((e) => e.overridesToString),
+        )) {
+      final className = declaration.namePart.typeName.lexeme;
+      throw InvalidGenerationSourceError(
+        '''
+The class $className overrides toString, but does not define a private constructor.
+Without it, generated classes do not inherit from $className and the custom toString is never called.
+
+To fix, add the following constructor to $className:
+
+  const $className._();
+''',
+        element: declaration.declaredFragment?.element,
+        node: declaration,
       );
     }
 
