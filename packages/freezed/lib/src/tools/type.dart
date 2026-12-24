@@ -25,6 +25,19 @@ extension DartTypeX on DartType {
   }
 }
 
+/// Finds the element of a type written as source code, such as `prefix.Foo<T>`.
+Element? lookupTypeElement(LibraryElement library, String source) {
+  final names = source.split('<').first.split('.').map((e) => e.trim());
+
+  var scope = library.firstFragment.scope;
+  Element? element;
+  for (final name in names) {
+    element = scope.lookup(name).getter;
+    if (element is PrefixElement) scope = element.scope;
+  }
+  return element;
+}
+
 /// Returns the [Element] for a given [DartType]
 ///
 /// this is usually type.element, except if it is a typedef then it is

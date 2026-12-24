@@ -472,7 +472,7 @@ class ImplementsAnnotation {
 }
 
 class WithAnnotation {
-  WithAnnotation({required this.type, this.overridesToString = false});
+  WithAnnotation({required this.type, required this.overridesToString});
 
   static Iterable<WithAnnotation> parseAll(
     ConstructorElement constructor,
@@ -483,7 +483,14 @@ class WithAnnotation {
 
       final stringType = object.getField('stringType');
       if (stringType?.isNull == false) {
-        yield WithAnnotation(type: stringType!.toStringValue()!);
+        final type = stringType!.toStringValue()!;
+        final element = lookupTypeElement(constructor.library, type);
+        yield WithAnnotation(
+          type: type,
+          // If the name can't be resolved, assume the class is valid.
+          overridesToString:
+              element is! InterfaceElement || element.overridesToString,
+        );
       } else {
         final type = (object.type! as InterfaceType).typeArguments.single;
         final element = type.element;

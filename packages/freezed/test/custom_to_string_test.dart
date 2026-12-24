@@ -59,6 +59,17 @@ sealed class PartialWith with _$PartialWith {
   String toString() => 'custom';
 }
 ''',
+      'WithString': r'''
+mixin Other<T> {}
+
+@freezed
+abstract class WithString<T> with _$WithString<T> {
+  @With.fromString('Other<T>')
+  const factory WithString(T value) = _WithString<T>;
+  @override
+  String toString() => 'custom';
+}
+''',
       'Generic': r'''
 @freezed
 abstract class Generic<T> with _$Generic<T> {
@@ -234,6 +245,37 @@ mixin ToStringMixin {
 abstract class FromWith with _$FromWith {
   @With<ToStringMixin>()
   const factory FromWith(int value) = _FromWith;
+  @override
+  String toString() => 'custom';
+}
+
+@freezed
+abstract class FromWithString with _$FromWithString {
+  @With.fromString('ToStringMixin')
+  const factory FromWithString(int value) = _FromWithString;
+  @override
+  String toString() => 'custom';
+}
+
+mixin GenericToStringMixin<T> {
+  @override
+  String toString() => 'mixin';
+}
+
+@freezed
+abstract class FromGenericWith<T> with _$FromGenericWith<T> {
+  @With.fromString('GenericToStringMixin<T>')
+  const factory FromGenericWith(T value) = _FromGenericWith<T>;
+  @override
+  String toString() => 'custom';
+}
+
+mixin Other {}
+
+@freezed
+abstract class FromWithList with _$FromWithList {
+  @With.fromString('Other, ToStringMixin')
+  const factory FromWithList(int value) = _FromWithList;
   @override
   String toString() => 'custom';
 }
