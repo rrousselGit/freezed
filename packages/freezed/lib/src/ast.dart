@@ -32,6 +32,10 @@ extension ClassX on ClassDeclaration {
     return false;
   }
 
+  bool get hasCustomToJson => declaredFragment!.element.methods.any(
+    (e) => e.name == 'toJson' && !e.isStatic && !e.isAbstract,
+  );
+
   bool get hasSuperEqual => declaredFragment!.element.allSupertypes
       .where((e) => !e.isDartCoreObject)
       .map((e) => e.element)

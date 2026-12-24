@@ -457,6 +457,9 @@ class Freezed {
   ///   }
   /// }
   /// ```
+  ///
+  /// Declaring a non-abstract `toJson` method on the class also disables the
+  /// generation of `toJson`. This requires a `MyClass._()` constructor.
   final bool? toJson;
 
   /// Whether to enable the genericArgumentFactories feature of JsonSerializable

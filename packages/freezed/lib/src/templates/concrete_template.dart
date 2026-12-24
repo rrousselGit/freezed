@@ -63,9 +63,9 @@ ${copyWith?.concreteImpl(constructor.parameters) ?? ''}
   String _jsonSerializable() {
     var jsonSerializable = '';
     if (!constructor.hasJsonSerializable) {
-      if (data.options.fromJson || data.options.toJson) {
+      if (data.options.fromJson || constructor.createToJson) {
         final params = [
-          if (data.options.toJson == false) 'createToJson: false',
+          if (!constructor.createToJson) 'createToJson: false',
           if (data.options.fromJson == false) 'createFactory: false',
           if (data.genericsParameterTemplate.typeParameters.isNotEmpty &&
               data.options.genericArgumentFactories == true)
@@ -341,7 +341,7 @@ ${toStringMethod(data, globalData, escapedClassName: escapedName, properties: pr
 }
 
 String toJson(Class data, {required String name, required Source source}) {
-  if (!data.options.toJson) return '';
+  if (!data.options.toJson || data.options.hasCustomToJson) return '';
 
   switch ((source, data.constructors)) {
     // Manual classes have no toJson generated.

@@ -170,6 +170,7 @@ class ConstructorDetails {
     required this.isDefault,
     required this.isFallback,
     required this.hasJsonSerializable,
+    required this.createToJson,
     required this.fullName,
     required this.escapedName,
     required this.withDecorators,
@@ -355,6 +356,14 @@ When specifying fields in non-factory constructor then specifying factory constr
           isDefault: isDefaultConstructor(constructor.constructorElement),
           hasJsonSerializable:
               constructor.constructorElement.hasJsonSerializable,
+          createToJson:
+              configs.toJson &&
+              (!configs.hasCustomToJson ||
+                  unitsExcludingGeneratedFiles.any(
+                    (e) => e.toSource().contains(
+                      '_\$${redirectedName!.replaceFirst(RegExp('^_*'), '')}ToJson',
+                    ),
+                  )),
           isFallback: constructor.constructorElement.isFallbackUnion(
             configs.annotation.fallbackUnion,
           ),
@@ -393,6 +402,9 @@ When specifying fields in non-factory constructor then specifying factory constr
   final bool isDefault;
   final bool isFallback;
   final bool hasJsonSerializable;
+
+  /// Whether json_serializable should generate `_$MyClassToJson`.
+  final bool createToJson;
   final String fullName;
   final String escapedName;
   final List<WithAnnotation> withDecorators;
@@ -603,6 +615,16 @@ class Class {
                   true),
         );
       }
+    }
+
+    if (configs.hasCustomToJson &&
+        privateCtor == null &&
+        constructors.any((e) => e.isSynthetic)) {
+      throw InvalidGenerationSourceError(
+        'Classes with a custom toJson must define a MyClass._() constructor.',
+        element: declaration.declaredFragment?.element,
+        node: declaration,
+      );
     }
 
     final has$ClassMixin =
@@ -1274,6 +1296,7 @@ class ClassConfig {
     required this.asString,
     required this.fromJson,
     required this.toJson,
+    required this.hasCustomToJson,
     required this.map,
     required this.when,
     required this.asUnmodifiableCollections,
@@ -1316,6 +1339,8 @@ class ClassConfig {
           resolvedAnnotation.toStringOverride ?? !declaration.hasCustomToString,
       fromJson: resolvedAnnotation.fromJson ?? needsJsonSerializable,
       toJson: resolvedAnnotation.toJson ?? needsJsonSerializable,
+      hasCustomToJson:
+          resolvedAnnotation.toJson != true && declaration.hasCustomToJson,
       asUnmodifiableCollections:
           resolvedAnnotation.makeCollectionsUnmodifiable!,
       genericArgumentFactories: resolvedAnnotation.genericArgumentFactories,
@@ -1436,6 +1461,11 @@ class ClassConfig {
   final bool asString;
   final bool fromJson;
   final bool toJson;
+
+  /// Whether the class declares its own `toJson` and should keep it.
+  ///
+  /// Always `false` when `toJson` is explicitly enabled.
+  final bool hasCustomToJson;
   final MapConfig map;
   final WhenConfig when;
   final bool asUnmodifiableCollections;
