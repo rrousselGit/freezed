@@ -832,6 +832,7 @@ To fix, either:
   ) sync* {
     if (constructorsNeedsGeneration.isNotEmpty) {
       yield* _commonParametersBetweenAllConstructors(
+        declaration,
         constructorsNeedsGeneration,
       ).cloneableProperties;
       return;
@@ -866,6 +867,7 @@ To fix, either:
           List<
             ({
               TypeAnnotation? type,
+              String? functionTypeSource,
               DartType? resolvedType,
               String? doc,
               bool isFinal,
@@ -877,6 +879,7 @@ To fix, either:
     void setForName({
       required String name,
       required TypeAnnotation? type,
+      String? functionTypeSource,
       DartType? resolvedType,
       required int index,
       required String? doc,
@@ -890,6 +893,7 @@ To fix, either:
       );
       list[index] = (
         type: type,
+        functionTypeSource: functionTypeSource,
         resolvedType: resolvedType,
         doc: doc,
         isFinal: isFinal,
@@ -933,6 +937,9 @@ To fix, either:
         setForName(
           name: name,
           type: parameter.type,
+          functionTypeSource: getter == null
+              ? parameter.functionTypeSource
+              : null,
           resolvedType:
               getter?.returnType ?? parameter.declaredFragment?.element.type,
           index: 0,
@@ -964,6 +971,8 @@ To fix, either:
         setForName(
           name: parameter.name!.lexeme,
           type: parameter.type,
+          functionTypeSource: parameter.functionTypeSource,
+          resolvedType: parameter.declaredFragment?.element.type,
           index: index + 1,
           isSynthetic: freezedParameter.isSynthetic,
           doc: parameter.documentation,
@@ -1001,7 +1010,7 @@ To fix, either:
               fieldType.type?.type ??
               typeProvider.dynamicType;
           try {
-            typeString = type.toCode();
+            typeString = fieldType.functionTypeSource ?? type.toCode();
           } on InvalidTypeException {
             typeString = fieldType.type?.toSource() ?? type.toString();
           }
@@ -1018,15 +1027,22 @@ To fix, either:
           decorators = fields.expand((e) => e!.decorators).toSet().toList();
           isSynthetic = true;
 
-          final typeSources = fields.map((e) => e?.type?.toSource()).toSet();
+          final typeSources = fields
+              .map((e) => e!.functionTypeSource ?? e.type?.toSource())
+              .toSet();
           if (typeSources.length == 1) {
             type = fields
-                .map((e) => e!.type?.type ?? typeProvider.dynamicType)
+                .map((e) => e!.resolvedType ?? typeProvider.dynamicType)
                 .first;
             // All constructors use the exact same type. No need to check lower-bounds,
             // and we can paste the type in the generated source directly.
             try {
-              typeString = type.toCode();
+              typeString =
+                  fields
+                      .map((e) => e!.functionTypeSource)
+                      .nonNulls
+                      .firstOrNull ??
+                  type.toCode();
             } on InvalidTypeException {
               typeString = typeSources.single ?? type.toString();
             }
@@ -1036,12 +1052,14 @@ To fix, either:
           }
 
           type = fields
-              .map((e) => e!.type?.type ?? typeProvider.dynamicType)
+              .map((e) => e!.resolvedType ?? typeProvider.dynamicType)
               .reduce((a, b) => typeSystem.leastUpperBound(a, b));
           isFinal = true;
 
-          typeString = resolveFullTypeStringFrom(
-            declaration.declaredFragment!.element.library,
+          typeString = _commonTypeSource(
+            declaration,
+            constructorsNeedsGeneration,
+            name,
             type,
           );
       }
@@ -1060,7 +1078,36 @@ To fix, either:
     }
   }
 
+  static String _commonTypeSource(
+    ClassDeclaration declaration,
+    List<ConstructorDetails> constructorsNeedsGeneration,
+    String name,
+    DartType type,
+  ) {
+    // `toCode` supports neither generic functions nor types that are not
+    // generated yet, so prefer the source of an `int cb()` parameter.
+    for (final constructor in declaration.allConstructors) {
+      if (constructorsNeedsGeneration.none(
+        (e) => e.name == (constructor.constructorNamePart ?? ''),
+      )) {
+        continue;
+      }
+
+      for (final parameter in constructor.constructorParameters.parameters) {
+        if (parameter.name?.lexeme != name) continue;
+        if (parameter.declaredFragment?.element.type != type) continue;
+        if (parameter.functionTypeSource case final source?) return source;
+      }
+    }
+
+    return resolveFullTypeStringFrom(
+      declaration.declaredFragment!.element.library,
+      type,
+    );
+  }
+
   static PropertyList _commonParametersBetweenAllConstructors(
+    ClassDeclaration declaration,
     List<ConstructorDetails> constructorsNeedsGeneration,
   ) {
     final result = PropertyList();
@@ -1141,8 +1188,10 @@ To fix, either:
       );
       final didNullDowncast = !didNonNullDowncast && didDowncast;
 
-      final commonTypeString = resolveFullTypeStringFrom(
-        library,
+      final commonTypeString = _commonTypeSource(
+        declaration,
+        constructorsNeedsGeneration,
+        parameter.name,
         commonTypeBetweenAllUnionConstructors,
       );
 
@@ -1174,7 +1223,12 @@ To fix, either:
           Property(
             isFinal: isFinal,
             type: copyWithType,
-            typeDisplayString: resolveFullTypeStringFrom(library, copyWithType),
+            typeDisplayString: _commonTypeSource(
+              declaration,
+              constructorsNeedsGeneration,
+              parameter.name,
+              copyWithType,
+            ),
             isSynthetic: true,
             name: parameter.name,
             decorators: parameter.decorators,
