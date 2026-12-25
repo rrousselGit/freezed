@@ -59,6 +59,24 @@ void main() {
     expect(generated, isNot(contains(r'_$CustomToJsonToJson(')));
   });
 
+  test('does not confuse functions whose names share a prefix', () {
+    expect(CustomToJsonOverlap.first(1).toJson(), {'custom': 1});
+    expect(CustomToJsonOverlap.second(1).toJson(), {
+      'a': 1,
+      'runtimeType': 'second',
+    });
+
+    final generated = File('test/integration/custom_to_json.g.dart')
+        .readAsStringSync();
+    expect(generated, contains(r'_$OverlapCaseToJsonExtraToJson('));
+    expect(generated, isNot(contains(r'_$OverlapCaseToJson(')));
+  });
+
+  test('a toJson mixed in with @With overrides the one of the class', () {
+    expect(CustomToJsonWithMixin.first(1).toJson(), {'custom': 1});
+    expect(CustomToJsonWithMixin.second(1).toJson(), {'mixin': true});
+  });
+
   test('@Freezed(toJson: true) takes precedence', () {
     expect(ForcedOverCustomToJson(1).toJson(), {'a': 1});
   });

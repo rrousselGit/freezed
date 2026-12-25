@@ -131,3 +131,34 @@ abstract class ToJsonFromBase extends ToJsonBase with _$ToJsonFromBase {
   factory ToJsonFromBase.fromJson(Map<String, dynamic> json) =>
       _$ToJsonFromBaseFromJson(json);
 }
+
+@freezed
+sealed class CustomToJsonOverlap with _$CustomToJsonOverlap {
+  const CustomToJsonOverlap._();
+  const factory CustomToJsonOverlap.first(int a) = OverlapCase;
+  const factory CustomToJsonOverlap.second(int a) = OverlapCaseToJsonExtra;
+
+  factory CustomToJsonOverlap.fromJson(Map<String, dynamic> json) =>
+      _$CustomToJsonOverlapFromJson(json);
+
+  Map<String, dynamic> toJson() {
+    final that = this;
+    return switch (that) {
+      OverlapCase() => {'custom': that.a},
+      OverlapCaseToJsonExtra() => _$OverlapCaseToJsonExtraToJson(that),
+    };
+  }
+}
+
+@freezed
+sealed class CustomToJsonWithMixin with _$CustomToJsonWithMixin {
+  const CustomToJsonWithMixin._();
+  const factory CustomToJsonWithMixin.first(int a) = CustomToJsonWithoutMixin;
+  @With<ToJsonMixin>()
+  const factory CustomToJsonWithMixin.second(int a) = CustomToJsonCaseMixin;
+
+  factory CustomToJsonWithMixin.fromJson(Map<String, dynamic> json) =>
+      _$CustomToJsonWithMixinFromJson(json);
+
+  Map<String, dynamic> toJson() => {'custom': a};
+}

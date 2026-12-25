@@ -361,7 +361,9 @@ When specifying fields in non-factory constructor then specifying factory constr
               (!configs.hasCustomToJson ||
                   unitsExcludingGeneratedFiles.any(
                     (e) => e.toSource().contains(
-                      '_\$${redirectedName!.replaceFirst(RegExp('^_*'), '')}ToJson',
+                      RegExp(
+                        '${RegExp.escape('_\$${redirectedName!.replaceFirst(RegExp('^_*'), '')}ToJson')}(?![\\w\$])',
+                      ),
                     ),
                   )),
           isFallback: constructor.constructorElement.isFallbackUnion(
