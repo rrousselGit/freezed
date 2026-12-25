@@ -70,6 +70,30 @@ abstract class WithString<T> with _$WithString<T> {
   String toString() => 'custom';
 }
 ''',
+      'WithStringList': r'''
+mixin First<T> {}
+mixin Second {}
+
+@freezed
+abstract class WithStringList with _$WithStringList {
+  @With.fromString('First<int>, Second')
+  const factory WithStringList(int value) = _WithStringList;
+  @override
+  String toString() => 'custom';
+}
+''',
+      'WithStringTypedef': r'''
+mixin Other {}
+typedef Alias = Other;
+
+@freezed
+abstract class WithStringTypedef with _$WithStringTypedef {
+  @With.fromString('Alias')
+  const factory WithStringTypedef(int value) = _WithStringTypedef;
+  @override
+  String toString() => 'custom';
+}
+''',
       'Generic': r'''
 @freezed
 abstract class Generic<T> with _$Generic<T> {
@@ -270,12 +294,22 @@ abstract class FromGenericWith<T> with _$FromGenericWith<T> {
   String toString() => 'custom';
 }
 
-mixin Other {}
+mixin Other<T> {}
 
 @freezed
 abstract class FromWithList with _$FromWithList {
-  @With.fromString('Other, ToStringMixin')
+  @With.fromString('Other<List<int>>, ToStringMixin')
   const factory FromWithList(int value) = _FromWithList;
+  @override
+  String toString() => 'custom';
+}
+
+typedef Alias = ToStringMixin;
+
+@freezed
+abstract class FromWithTypedef with _$FromWithTypedef {
+  @With.fromString('Alias')
+  const factory FromWithTypedef(int value) = _FromWithTypedef;
   @override
   String toString() => 'custom';
 }

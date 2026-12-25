@@ -484,12 +484,13 @@ class WithAnnotation {
       final stringType = object.getField('stringType');
       if (stringType?.isNull == false) {
         final type = stringType!.toStringValue()!;
-        final element = lookupTypeElement(constructor.library, type);
         yield WithAnnotation(
           type: type,
-          // If the name can't be resolved, assume the class is valid.
-          overridesToString:
-              element is! InterfaceElement || element.overridesToString,
+          // If a name can't be resolved, assume the class is valid.
+          overridesToString: lookupMixinElements(
+            constructor.library,
+            type,
+          ).any((e) => e is! InterfaceElement || e.overridesToString),
         );
       } else {
         final type = (object.type! as InterfaceType).typeArguments.single;
