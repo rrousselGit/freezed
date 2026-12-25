@@ -356,16 +356,22 @@ When specifying fields in non-factory constructor then specifying factory constr
           isDefault: isDefaultConstructor(constructor.constructorElement),
           hasJsonSerializable:
               constructor.constructorElement.hasJsonSerializable,
-          createToJson:
-              configs.toJson &&
-              (!configs.hasCustomToJson ||
-                  unitsExcludingGeneratedFiles.any(
-                    (e) => e.toSource().contains(
-                      RegExp(
-                        '${RegExp.escape('_\$${redirectedName!.replaceFirst(RegExp('^_*'), '')}ToJson')}(?![\\w\$])',
-                      ),
-                    ),
-                  )),
+          createToJson: configs.hasCustomToJson
+              ? _usesToJsonFunction(
+                      redirectedName,
+                      unitsExcludingGeneratedFiles,
+                    ) &&
+                    (configs.toJson ||
+                        configs.canCreateToJson &&
+                            !isEjected &&
+                            !constructor
+                                .constructorElement
+                                .hasJsonSerializable &&
+                            !_hasToJsonFunction(
+                              redirectedName,
+                              unitsExcludingGeneratedFiles,
+                            ))
+              : configs.toJson,
           isFallback: constructor.constructorElement.isFallbackUnion(
             configs.annotation.fallbackUnion,
           ),
@@ -395,6 +401,41 @@ When specifying fields in non-factory constructor then specifying factory constr
     return result;
   }
 
+  static String _publicName(String className) =>
+      className.replaceFirst(RegExp('^_*'), '');
+
+  /// Whether the library refers to the `_$MyClassToJson` of [className].
+  static bool _usesToJsonFunction(
+    String className,
+    List<CompilationUnit> units,
+  ) {
+    final function = RegExp.escape('_\$${_publicName(className)}ToJson');
+    final regExp = RegExp('(?<![\\w\$])$function(?![\\w\$])');
+
+    return units.any((e) => e.toSource().contains(regExp));
+  }
+
+  /// Whether the `_$MyClassToJson` of [className] exists without Freezed, either
+  /// written by hand or generated for another class with the same public name.
+  static bool _hasToJsonFunction(
+    String className,
+    List<CompilationUnit> units,
+  ) {
+    final publicName = _publicName(className);
+
+    return units
+        .expand((e) => e.declarations)
+        .any(
+          (e) => switch (e) {
+            FunctionDeclaration() => e.name.lexeme == '_\$${publicName}ToJson',
+            ClassDeclaration() =>
+              _publicName(e.namePart.typeName.lexeme) == publicName &&
+                  e.declaredFragment!.element.hasJsonSerializable,
+            _ => false,
+          },
+        );
+  }
+
   final String name;
   final String unionValue;
   final bool isConst;
@@ -405,7 +446,7 @@ When specifying fields in non-factory constructor then specifying factory constr
   final bool isFallback;
   final bool hasJsonSerializable;
 
-  /// Whether json_serializable should generate `_$MyClassToJson`.
+  /// Whether Freezed should ask json_serializable to generate `_$MyClassToJson`.
   final bool createToJson;
   final String fullName;
   final String escapedName;
@@ -486,7 +527,7 @@ class ImplementsAnnotation {
 }
 
 class WithAnnotation {
-  WithAnnotation({required this.type});
+  WithAnnotation({required this.type, required this.hasToJson});
 
   static Iterable<WithAnnotation> parseAll(
     ConstructorElement constructor,
@@ -497,19 +538,46 @@ class WithAnnotation {
 
       final stringType = object.getField('stringType');
       if (stringType?.isNull == false) {
-        yield WithAnnotation(type: stringType!.toStringValue()!);
-      } else {
+        final type = stringType!.toStringValue()!;
+
         yield WithAnnotation(
-          type: resolveFullTypeStringFrom(
-            constructor.library,
-            (object.type! as InterfaceType).typeArguments.single,
-          ),
+          type: type,
+          hasToJson: RegExp(r'[\w$]+').allMatches(type).any((match) {
+            final types = constructor.library
+                .findAllAvailableTopLevelElements()
+                .where((e) => e.name == match[0])
+                .map(
+                  (e) => switch (e) {
+                    InterfaceElement() => e.thisType,
+                    TypeAliasElement() => e.aliasedType,
+                    _ => null,
+                  },
+                );
+            return types.isEmpty || types.any(_hasToJson);
+          }),
+        );
+      } else {
+        final type = (object.type! as InterfaceType).typeArguments.single;
+
+        yield WithAnnotation(
+          type: resolveFullTypeStringFrom(constructor.library, type),
+          hasToJson: _hasToJson(type),
         );
       }
     }
   }
 
+  static bool _hasToJson(DartType? type) =>
+      type is InterfaceType &&
+      type.lookUpMethod('toJson', type.element.library, concrete: true) != null;
+
   final String type;
+
+  /// Whether the mixin implements `toJson`.
+  ///
+  /// Also `true` if [type] is a string with a name that cannot be resolved, such
+  /// as an import prefix or a mixin created by another generator.
+  final bool hasToJson;
 }
 
 class AssertAnnotation {
@@ -591,6 +659,12 @@ class Class {
 
   LibraryElement get library => _node.declaredFragment!.element.library;
 
+  /// Whether json_serializable is used on the generated classes.
+  bool get usesJson =>
+      options.fromJson ||
+      options.toJson ||
+      constructors.any((e) => e.createToJson);
+
   static Class _from(
     ClassDeclaration declaration,
     ClassConfig configs, {
@@ -621,7 +695,9 @@ class Class {
 
     if (configs.hasCustomToJson &&
         privateCtor == null &&
-        constructors.any((e) => e.isSynthetic)) {
+        constructors.any(
+          (e) => e.isSynthetic && e.withDecorators.none((e) => e.hasToJson),
+        )) {
       throw InvalidGenerationSourceError(
         'Classes with a custom toJson must define a MyClass._() constructor.',
         element: declaration.declaredFragment?.element,
@@ -1299,6 +1375,7 @@ class ClassConfig {
     required this.fromJson,
     required this.toJson,
     required this.hasCustomToJson,
+    required this.canCreateToJson,
     required this.map,
     required this.when,
     required this.asUnmodifiableCollections,
@@ -1343,6 +1420,7 @@ class ClassConfig {
       toJson: resolvedAnnotation.toJson ?? needsJsonSerializable,
       hasCustomToJson:
           resolvedAnnotation.toJson != true && declaration.hasCustomToJson,
+      canCreateToJson: resolvedAnnotation.toJson ?? library.hasJson,
       asUnmodifiableCollections:
           resolvedAnnotation.makeCollectionsUnmodifiable!,
       genericArgumentFactories: resolvedAnnotation.genericArgumentFactories,
@@ -1468,6 +1546,11 @@ class ClassConfig {
   ///
   /// Always `false` when `toJson` is explicitly enabled.
   final bool hasCustomToJson;
+
+  /// Whether a custom `toJson` can use the functions of json_serializable.
+  ///
+  /// Always `false` when `toJson` is explicitly disabled.
+  final bool canCreateToJson;
   final MapConfig map;
   final WhenConfig when;
   final bool asUnmodifiableCollections;

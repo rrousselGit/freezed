@@ -29,7 +29,7 @@ class Concrete {
   final CopyWith? copyWith;
 
   late final bool _hasUnionKeyProperty =
-      (data.options.toJson || data.options.fromJson) &&
+      data.usesJson &&
       data.constructors.length > 1 &&
       constructor.properties.every(
         (e) => e.name != data.options.annotation.unionKey,
@@ -493,7 +493,7 @@ String hashCodeMethod(
 }) {
   if (!data.options.equal) return '';
 
-  final jsonKey = data.options.fromJson || data.options.toJson
+  final jsonKey = data.usesJson
       ? '@JsonKey(includeFromJson: false, includeToJson: false)'
       : '';
 

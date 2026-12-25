@@ -59,22 +59,57 @@ void main() {
     expect(generated, isNot(contains(r'_$CustomToJsonToJson(')));
   });
 
-  test('does not confuse functions whose names share a prefix', () {
+  test('can call the generated function without a fromJson factory', () {
+    expect(CustomToJsonNoFactory(1).toJson(), {'a': 1, 'extra': true});
+  });
+
+  test('can use the generated function as a tear-off', () {
+    expect(CustomToJsonTearOff.first(1).toJson(), {
+      'a': 1,
+      'runtimeType': 'first',
+    });
+    expect(CustomToJsonTearOff.second(1).toJson(), {'custom': 1});
+  });
+
+  test('does not conflict with @JsonSerializable on the class', () {
+    expect(JsonSerializableOnClass(1).toJson(), containsPair('extra', 1));
+  });
+
+  test('does not generate a function that already exists', () {
+    expect(SameNameAsOtherFunctions.user(ToJsonUser('a')).toJson(), {
+      'name': 'a',
+    });
+    expect(SameNameAsOtherFunctions.error('b').toJson(), {'error': 'b'});
+  });
+
+  test('does not confuse functions with overlapping names', () {
     expect(CustomToJsonOverlap.first(1).toJson(), {'custom': 1});
     expect(CustomToJsonOverlap.second(1).toJson(), {
       'a': 1,
       'runtimeType': 'second',
     });
+    expect(CustomToJsonOverlap.third(1).toJson(), {
+      'a': 1,
+      'runtimeType': 'third',
+    });
 
     final generated = File('test/integration/custom_to_json.g.dart')
         .readAsStringSync();
     expect(generated, contains(r'_$OverlapCaseToJsonExtraToJson('));
-    expect(generated, isNot(contains(r'_$OverlapCaseToJson(')));
+    expect(generated, contains(r' _$Extra_$OverlapCaseToJson('));
+    expect(generated, isNot(contains(RegExp(r'\s_\$OverlapCaseToJson\('))));
   });
 
   test('a toJson mixed in with @With overrides the one of the class', () {
     expect(CustomToJsonWithMixin.first(1).toJson(), {'custom': 1});
     expect(CustomToJsonWithMixin.second(1).toJson(), {'mixin': true});
+  });
+
+  test('MyClass._() is optional if every constructor mixes in a toJson', () {
+    expect(MixinWithoutPrivateConstructor.first(1).toJson(), {'mixin': true});
+    expect(MixinWithoutPrivateConstructor.second(1).toJson(), {'mixin': true});
+    expect(MixinWithoutPrivateConstructor.third(1).toJson(), {'mixin': true});
+    expect(MixinWithoutPrivateConstructor.fourth(1).toJson(), {'mixin': true});
   });
 
   test('@Freezed(toJson: true) takes precedence', () {
@@ -140,10 +175,33 @@ abstract class A with _\$A {
       );
     });
 
+    for (final (description, annotation, options) in [
+      ('@Freezed(toJson: false)', '@Freezed(toJson: false)', <String, bool>{}),
+      ('to_json: false', '@freezed', {'to_json': false}),
+    ]) {
+      test('$description wins over a use of _\$MyClassToJson', () async {
+        await generate(
+          r'const A._(); static final function = _$AToJson;',
+          annotation: annotation,
+          options: options,
+          outputs: {
+            'a|lib/a.freezed.dart': decodedMatches(
+              isNot(contains('@JsonSerializable')),
+            ),
+          },
+        );
+      });
+    }
+
     for (final (description, annotation, members) in [
       ('', '@freezed', fromJson),
       (' with toJson: false', '@Freezed(toJson: false)', fromJson),
       (' without fromJson', '@freezed', ''),
+      (
+        ' and only some constructors mix in a toJson',
+        'mixin M { Map<String, dynamic> toJson() => {}; }\n@freezed',
+        '@With<M>() const factory A.b(int a) = B;',
+      ),
     ]) {
       test('throws if MyClass._() is missing$description', () async {
         final result = await generate(members, annotation: annotation);

@@ -137,6 +137,7 @@ sealed class CustomToJsonOverlap with _$CustomToJsonOverlap {
   const CustomToJsonOverlap._();
   const factory CustomToJsonOverlap.first(int a) = OverlapCase;
   const factory CustomToJsonOverlap.second(int a) = OverlapCaseToJsonExtra;
+  const factory CustomToJsonOverlap.third(int a) = Extra_$OverlapCase;
 
   factory CustomToJsonOverlap.fromJson(Map<String, dynamic> json) =>
       _$CustomToJsonOverlapFromJson(json);
@@ -146,8 +147,73 @@ sealed class CustomToJsonOverlap with _$CustomToJsonOverlap {
     return switch (that) {
       OverlapCase() => {'custom': that.a},
       OverlapCaseToJsonExtra() => _$OverlapCaseToJsonExtraToJson(that),
+      Extra_$OverlapCase() => _$Extra_$OverlapCaseToJson(that),
     };
   }
+}
+
+@freezed
+abstract class CustomToJsonNoFactory with _$CustomToJsonNoFactory {
+  const CustomToJsonNoFactory._();
+  const factory CustomToJsonNoFactory(int a) = _CustomToJsonNoFactory;
+
+  Map<String, dynamic> toJson() => {
+    ..._$CustomToJsonNoFactoryToJson(this as _CustomToJsonNoFactory),
+    'extra': true,
+  };
+}
+
+Map<String, dynamic> _callToJson<T>(
+  Map<String, dynamic> Function(T) toJson,
+  T value,
+) => toJson(value);
+
+@freezed
+sealed class CustomToJsonTearOff with _$CustomToJsonTearOff {
+  const CustomToJsonTearOff._();
+  const factory CustomToJsonTearOff.first(int a) = TearOffFirst;
+  const factory CustomToJsonTearOff.second(int a) = TearOffSecond;
+
+  Map<String, dynamic> toJson() {
+    final that = this;
+    return switch (that) {
+      TearOffFirst() => _callToJson(_$TearOffFirstToJson, that),
+      TearOffSecond() => {'custom': that.a},
+    };
+  }
+}
+
+@JsonSerializable(createFactory: false)
+class ToJsonUser {
+  ToJsonUser(this.name);
+
+  final String name;
+
+  Map<String, dynamic> toJson() => _$ToJsonUserToJson(this);
+}
+
+Map<String, dynamic> _$ToJsonErrorToJson(String message) => {'error': message};
+
+@freezed
+sealed class SameNameAsOtherFunctions with _$SameNameAsOtherFunctions {
+  const SameNameAsOtherFunctions._();
+  const factory SameNameAsOtherFunctions.user(ToJsonUser user) = _ToJsonUser;
+  const factory SameNameAsOtherFunctions.error(String message) = _ToJsonError;
+
+  Map<String, dynamic> toJson() =>
+      when(user: (user) => user.toJson(), error: _$ToJsonErrorToJson);
+}
+
+@freezed
+@JsonSerializable(createFactory: false)
+abstract class JsonSerializableOnClass with _$JsonSerializableOnClass {
+  const JsonSerializableOnClass._();
+  const factory JsonSerializableOnClass(int a) = _JsonSerializableOnClass;
+
+  Map<String, dynamic> toJson() => {
+    ..._$JsonSerializableOnClassToJson(this),
+    'extra': a,
+  };
 }
 
 @freezed
@@ -159,6 +225,25 @@ sealed class CustomToJsonWithMixin with _$CustomToJsonWithMixin {
 
   factory CustomToJsonWithMixin.fromJson(Map<String, dynamic> json) =>
       _$CustomToJsonWithMixinFromJson(json);
+
+  Map<String, dynamic> toJson() => {'custom': a};
+}
+
+typedef ToJsonAlias = ToJsonMixin;
+
+mixin OtherMixin {}
+
+@Freezed(toJson: false)
+sealed class MixinWithoutPrivateConstructor
+    with _$MixinWithoutPrivateConstructor {
+  @With<ToJsonMixin>()
+  const factory MixinWithoutPrivateConstructor.first(int a) = MixinFirst;
+  @With.fromString('ToJsonMixin')
+  const factory MixinWithoutPrivateConstructor.second(int a) = MixinSecond;
+  @With.fromString('ToJsonAlias')
+  const factory MixinWithoutPrivateConstructor.third(int a) = MixinThird;
+  @With.fromString('OtherMixin, ToJsonMixin')
+  const factory MixinWithoutPrivateConstructor.fourth(int a) = MixinFourth;
 
   Map<String, dynamic> toJson() => {'custom': a};
 }
