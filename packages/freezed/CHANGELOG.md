@@ -1,3 +1,8 @@
+## Unreleased patch
+
+- Throw if a class overrides `toString` without defining a `MyClass._()` constructor.
+  Previously, the custom `toString` was silently ignored. Projects affected by this will now fail to build until `const MyClass._();` is added.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

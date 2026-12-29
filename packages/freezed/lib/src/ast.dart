@@ -45,6 +45,11 @@ extension ClassX on ClassDeclaration {
       .any((e) => e.hasHashCode);
 }
 
+extension InterfaceElementX on InterfaceElement {
+  bool get overridesToString =>
+      methods.any((e) => e.name == 'toString' && !e.isAbstract);
+}
+
 extension on InterfaceElement {
   bool get hasEqual => methods.any(((e) => e.isOperator && e.name == '=='));
 

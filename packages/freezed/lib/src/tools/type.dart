@@ -1,3 +1,5 @@
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -23,6 +25,31 @@ extension DartTypeX on DartType {
 
     return false;
   }
+}
+
+/// Finds the elements of the types in a `with` clause written as source code,
+/// such as `prefix.Foo<T>, Bar`.
+///
+/// Typedefs are replaced by the type they refer to. Types that can't be found
+/// are null.
+List<Element?> lookupMixinElements(LibraryElement library, String source) {
+  final unit = parseString(
+    content: 'class _ with $source {}',
+    throwIfDiagnostics: false,
+  ).unit;
+  final declaration = unit.declarations.first as ClassDeclaration;
+
+  return declaration.withClause!.mixinTypes.map((type) {
+    var scope = library.firstFragment.scope;
+    if (type.importPrefix case final prefix?) {
+      final element = scope.lookup(prefix.name.lexeme).getter;
+      if (element is! PrefixElement) return null;
+      scope = element.scope;
+    }
+
+    final element = scope.lookup(type.name.lexeme).getter;
+    return element is TypeAliasElement ? element.aliasedType.element : element;
+  }).toList();
 }
 
 /// Returns the [Element] for a given [DartType]
