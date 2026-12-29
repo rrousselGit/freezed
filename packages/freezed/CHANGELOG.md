@@ -1,3 +1,7 @@
+## Unreleased fix
+
+- Fixed invalid generated code for fields declared with the function-typed parameter syntax, such as `required int callback()`.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

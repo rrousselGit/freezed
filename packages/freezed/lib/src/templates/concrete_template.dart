@@ -2,6 +2,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer_buffer/analyzer_buffer.dart';
 import 'package:collection/collection.dart';
+import 'package:freezed/src/ast.dart';
 import 'package:freezed/src/freezed_generator.dart';
 import 'package:freezed/src/models.dart';
 import 'package:freezed/src/templates/properties.dart';
@@ -586,6 +587,8 @@ extension DefaultValue on FormalParameterElement {
 }
 
 String parseTypeSource(FormalParameter p) {
+  if (p.functionTypeSource case final source?) return source;
+
   try {
     return p.declaredFragment!.element.type.toCode();
   } on InvalidTypeException {

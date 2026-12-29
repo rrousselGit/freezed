@@ -12,6 +12,38 @@ extension AstX on AstNode {
   }
 }
 
+extension FormalParameterX on FormalParameter {
+  /// The function type of a parameter declared as `int cb()`, or `null` if
+  /// the parameter does not use that syntax.
+  ///
+  /// For such parameters, [type] is only the return type.
+  String? get functionTypeSource {
+    final suffix = functionTypedSuffix;
+    if (suffix == null) return null;
+
+    String parameterSource(FormalParameter p) {
+      final type = p.functionTypeSource ?? p.type?.toSource() ?? 'dynamic';
+      return '${p.isRequiredNamed ? 'required ' : ''}$type ${p.name!.lexeme}';
+    }
+
+    final list = suffix.formalParameters;
+    final optionals = list.parameters
+        .where((p) => !p.isRequiredPositional)
+        .map(parameterSource);
+    final parameters = [
+      ...list.parameters
+          .where((p) => p.isRequiredPositional)
+          .map(parameterSource),
+      if (optionals.isNotEmpty)
+        '${list.leftDelimiter}${optionals.join(', ')}${list.rightDelimiter}',
+    ].join(', ');
+
+    return '${type?.toSource() ?? 'dynamic'} '
+        'Function${suffix.typeParameters?.toSource() ?? ''}($parameters)'
+        '${suffix.question ?? ''}';
+  }
+}
+
 extension ClassX on ClassDeclaration {
   bool get hasCustomToString {
     final element = declaredFragment!.element;
