@@ -445,7 +445,7 @@ class WhenConfig {
 }
 
 class ImplementsAnnotation {
-  ImplementsAnnotation({required this.type});
+  ImplementsAnnotation({required this.type, required this.element});
 
   static Iterable<ImplementsAnnotation> parseAll(
     ConstructorElement constructor,
@@ -456,23 +456,27 @@ class ImplementsAnnotation {
     ).annotationsOf(constructor, throwOnUnresolved: false)) {
       final stringType = meta.getField('stringType');
       if (stringType?.isNull == false) {
-        yield ImplementsAnnotation(type: stringType!.toStringValue()!);
-      } else {
+        final type = stringType!.toStringValue()!;
         yield ImplementsAnnotation(
-          type: resolveFullTypeStringFrom(
-            constructor.library,
-            (meta.type! as InterfaceType).typeArguments.single,
-          ),
+          type: type,
+          element: lookupTypeElement(constructor.library, type),
+        );
+      } else {
+        final type = (meta.type! as InterfaceType).typeArguments.single;
+        yield ImplementsAnnotation(
+          type: resolveFullTypeStringFrom(constructor.library, type),
+          element: type.element,
         );
       }
     }
   }
 
   final String type;
+  final Element? element;
 }
 
 class WithAnnotation {
-  WithAnnotation({required this.type});
+  WithAnnotation({required this.type, required this.element});
 
   static Iterable<WithAnnotation> parseAll(
     ConstructorElement constructor,
@@ -483,19 +487,23 @@ class WithAnnotation {
 
       final stringType = object.getField('stringType');
       if (stringType?.isNull == false) {
-        yield WithAnnotation(type: stringType!.toStringValue()!);
-      } else {
+        final type = stringType!.toStringValue()!;
         yield WithAnnotation(
-          type: resolveFullTypeStringFrom(
-            constructor.library,
-            (object.type! as InterfaceType).typeArguments.single,
-          ),
+          type: type,
+          element: lookupTypeElement(constructor.library, type),
+        );
+      } else {
+        final type = (object.type! as InterfaceType).typeArguments.single;
+        yield WithAnnotation(
+          type: resolveFullTypeStringFrom(constructor.library, type),
+          element: type.element,
         );
       }
     }
   }
 
   final String type;
+  final Element? element;
 }
 
 class AssertAnnotation {
@@ -1226,6 +1234,7 @@ To fix, either:
   bool get hasSuperEqual => _node.hasSuperEqual;
   bool get hasSuperHashCode => _node.hasSuperHashCode;
   bool get isSealed => _node.sealedKeyword != null;
+  bool get isBaseOrFinal => _node.declaredFragment!.element.isBaseOrFinal;
 
   String get escapedName {
     var generics = genericsParameterTemplate.typeParameters
