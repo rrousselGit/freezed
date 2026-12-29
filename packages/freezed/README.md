@@ -769,6 +769,21 @@ With these changes, [Freezed] will automatically ask [json_serializable] to gene
 **Note**:  
 Freezed will only generate a fromJson if the factory is using `=>`.
 
+If the class declares its own `toJson`, Freezed will use it instead of generating one.
+This requires a `MyClass._()` constructor:
+
+```dart
+@freezed
+abstract class Model with _$Model {
+  const Model._();
+  const factory Model(String a) = _Model;
+
+  factory Model.fromJson(Map<String, dynamic> json) => _$ModelFromJson(json);
+
+  Map<String, dynamic> toJson() => {'custom': a};
+}
+```
+
 ### fromJSON - classes with multiple constructors
 
 For classes with multiple constructors, [Freezed] will check the JSON response

@@ -1,3 +1,12 @@
+## Unreleased minor
+
+- Freezed no longer generates `toJson` if the class already declares one. Previously, the declared `toJson` was silently overridden by the generated one.
+  This changes the JSON output of classes that declare their own `toJson`. To keep the generated one, remove the declared `toJson` or use `@Freezed(toJson: true)`.
+  Such classes now require a `MyClass._()` constructor, unless every constructor uses `@With` with a mixin that implements `toJson`. An `@override` on the declared `toJson` should be removed.
+  A declared `toJson` that relies on the generated one, such as `map(a: (v) => v.toJson(), ...)` on a union, now calls itself. Call `_$MyCaseToJson(v)` instead.
+  On a union, the declared `toJson` must include the `runtimeType` key (or the custom `unionKey`) with the value of the case for `fromJson` to read the output back.
+  If the class declares `toJson` and a constructor uses `@With` with a mixin that also implements `toJson`, that case uses the one from the mixin.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0
