@@ -1,3 +1,7 @@
+## Unreleased patch
+
+- Fixed generated `copyWith` not compiling when a Freezed class has a Freezed field named `call` (#1393).
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

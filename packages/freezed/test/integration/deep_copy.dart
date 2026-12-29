@@ -72,3 +72,19 @@ abstract class DisabledDeepCopyWith with _$DisabledDeepCopyWith {
 abstract class DisabledCopy with _$DisabledCopy {
   factory DisabledCopy(DisabledCopy disabled) = _DisabledCopy;
 }
+
+// Regression test for https://github.com/rrousselGit/freezed/issues/1393
+@freezed
+class CallResponse with _$CallResponse {
+  const CallResponse({required this.cid});
+
+  final String cid;
+}
+
+@freezed
+class CallRejectedEvent with _$CallRejectedEvent {
+  const CallRejectedEvent({required this.call, required this.callCid});
+
+  final CallResponse call;
+  final String callCid;
+}
