@@ -75,6 +75,21 @@ sealed class SingleSealedWithPrivateCtor with _$SingleSealedWithPrivateCtor {
 }
 
 @freezed
+class ClassicPrivateCtorWithFromJson with _$ClassicPrivateCtorWithFromJson {
+  ClassicPrivateCtorWithFromJson._({required this.value});
+  factory ClassicPrivateCtorWithFromJson.fromJson(Map<String, dynamic> json) =
+      ClassicPrivateCtorWithFromJsonImpl.fromJson;
+
+  final int value;
+}
+
+class ClassicPrivateCtorWithFromJsonImpl
+    extends ClassicPrivateCtorWithFromJson {
+  ClassicPrivateCtorWithFromJsonImpl.fromJson(Map<String, dynamic> json)
+    : super._(value: json['value'] as int);
+}
+
+@freezed
 abstract class ImplementedClass with _$ImplementedClass {
   factory ImplementedClass({required String brand}) = _ImplementedClass;
 }

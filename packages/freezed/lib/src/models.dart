@@ -1555,7 +1555,8 @@ extension ClassDeclarationX on ClassDeclaration {
           (ctor) =>
               ctor is ConstructorDeclaration &&
               ctor.factoryKeyword != null &&
-              ctor.redirectedConstructor != null,
+              ctor.redirectedConstructor != null &&
+              ctor.name?.lexeme != 'fromJson',
         ) ??
         all.firstWhereOrNull((ctor) => ctor.constructorNamePart == '_') ??
         all.firstOrNull;

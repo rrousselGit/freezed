@@ -65,6 +65,11 @@ Future<void> main() async {
     );
   });
 
+  test('copyWith ignores a redirecting fromJson', () {
+    final value = ClassicPrivateCtorWithFromJson.fromJson({'value': 1});
+    expect(value.copyWith(value: 2).value, 2);
+  });
+
   test('ClassicUnspecifiedOuter', () {
     // regression https://github.com/rrousselGit/freezed/issues/1223
 
