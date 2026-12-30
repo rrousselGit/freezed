@@ -45,6 +45,41 @@ Future<void> main() async {
     expect(ClassicUnspecifiedOuter().copyWith(), isNotNull);
   });
 
+  test('Regression1376', () {
+    // https://github.com/rrousselGit/freezed/issues/1376
+
+    final named = NamedFactoryWithPrivateCtor.initial(count: 1);
+    expect(named.copyWith(count: 2).count, 2);
+    expect(named.copyWith(count: 0).isEmpty, isTrue);
+    expect(named.copyWith(), named);
+
+    final SingleSealedWithPrivateCtor sealed =
+        SingleSealedWithPrivateCtor.program(count: 1, note: 'a');
+    expect(
+      sealed.copyWith(count: 2),
+      SingleSealedWithPrivateCtor.program(count: 2, note: 'a'),
+    );
+    expect(
+      sealed.copyWith(note: null),
+      SingleSealedWithPrivateCtor.program(count: 1),
+    );
+  });
+
+  test('copyWith ignores a redirecting fromJson', () {
+    final value = ClassicPrivateCtorWithFromJson.fromJson({'value': 1});
+    expect(value.copyWith(value: 2).value, 2);
+  });
+
+  test('copyWith on a concrete class with a named factory', () {
+    // `_` accepts every parameter of the factory, so it is used directly.
+    final value = ConcretePrivateCtorWithFactory.integer(value: 1);
+    expect(value.copyWith(value: 2).value, 2);
+
+    // `_` would drop `value`, so the factory is used.
+    final other = ConcreteOtherPrivateCtorWithFactory.integer(value: 1);
+    expect(other.copyWith(value: 2).value, 2);
+  });
+
   test('ClassicUnspecifiedOuter', () {
     // regression https://github.com/rrousselGit/freezed/issues/1223
 

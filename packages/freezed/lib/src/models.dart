@@ -1543,16 +1543,42 @@ extension ClassDeclarationX on ClassDeclaration {
     ];
   }
 
-  /// Pick either Class(), Class._() or the first constructor found, in that order.
+  /// Pick either Class(), the first redirecting factory, Class._() or the
+  /// first constructor found, in that order.
+  ///
+  /// Redirecting factories are preferred over Class._(), as Class._() is
+  /// otherwise only the super constructor used to add custom members.
+  /// The exception is a concrete class whose Class._() accepts everything the
+  /// factory does, as it can then be used to clone the class directly.
   AstNode? get copyWithTarget {
     final all = allConstructors;
-    return all.fold<AstNode?>(null, (acc, ctor) {
-          final ctorName = ctor.constructorNamePart;
-          if (ctorName == null) return ctor;
-          if (ctorName == '_') return acc ?? ctor;
-          return acc;
-        }) ??
-        all.firstOrNull;
+    final unnamed = all.firstWhereOrNull(
+      (ctor) => ctor.constructorNamePart == null,
+    );
+    if (unnamed != null) return unnamed;
+
+    final private = all.firstWhereOrNull(
+      (ctor) => ctor.constructorNamePart == '_',
+    );
+    final factory = all.firstWhereOrNull(
+      (ctor) =>
+          ctor is ConstructorDeclaration &&
+          ctor.factoryKeyword != null &&
+          ctor.redirectedConstructor != null &&
+          ctor.name?.lexeme != 'fromJson',
+    );
+    if (private != null && factory != null) {
+      final isConcrete = abstractKeyword == null && sealedKeyword == null;
+      final privateParameters = {
+        for (final parameter in private.constructorParameters.parameters)
+          parameter.name?.lexeme,
+      };
+      final acceptsFactoryParameters = factory.constructorParameters.parameters
+          .every((e) => privateParameters.contains(e.name?.lexeme));
+      return isConcrete && acceptsFactoryParameters ? private : factory;
+    }
+
+    return factory ?? private ?? all.firstOrNull;
   }
 
   AstNode? get manualConstructor {
