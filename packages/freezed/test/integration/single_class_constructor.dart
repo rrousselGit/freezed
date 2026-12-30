@@ -89,6 +89,37 @@ class ClassicPrivateCtorWithFromJsonImpl
     : super._(value: json['value'] as int);
 }
 
+@Freezed(when: FreezedWhenOptions.none, map: FreezedMapOptions.none)
+class ConcretePrivateCtorWithFactory with _$ConcretePrivateCtorWithFactory {
+  ConcretePrivateCtorWithFactory._({required this.value});
+  factory ConcretePrivateCtorWithFactory.integer({required int value}) =
+      ConcretePrivateCtorWithFactoryImpl;
+
+  final num value;
+}
+
+class ConcretePrivateCtorWithFactoryImpl
+    extends ConcretePrivateCtorWithFactory {
+  ConcretePrivateCtorWithFactoryImpl({required int value})
+    : super._(value: value);
+}
+
+@Freezed(when: FreezedWhenOptions.none, map: FreezedMapOptions.none)
+class ConcreteOtherPrivateCtorWithFactory
+    with _$ConcreteOtherPrivateCtorWithFactory {
+  ConcreteOtherPrivateCtorWithFactory._({int? initial}) : value = initial ?? 0;
+  factory ConcreteOtherPrivateCtorWithFactory.integer({required int value}) =
+      ConcreteOtherPrivateCtorWithFactoryImpl;
+
+  final int value;
+}
+
+class ConcreteOtherPrivateCtorWithFactoryImpl
+    extends ConcreteOtherPrivateCtorWithFactory {
+  ConcreteOtherPrivateCtorWithFactoryImpl({required int value})
+    : super._(initial: value);
+}
+
 @freezed
 abstract class ImplementedClass with _$ImplementedClass {
   factory ImplementedClass({required String brand}) = _ImplementedClass;

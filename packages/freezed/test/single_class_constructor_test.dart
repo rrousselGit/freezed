@@ -70,6 +70,16 @@ Future<void> main() async {
     expect(value.copyWith(value: 2).value, 2);
   });
 
+  test('copyWith on a concrete class with a named factory', () {
+    // `_` accepts every parameter of the factory, so it is used directly.
+    final value = ConcretePrivateCtorWithFactory.integer(value: 1);
+    expect(value.copyWith(value: 2).value, 2);
+
+    // `_` would drop `value`, so the factory is used.
+    final other = ConcreteOtherPrivateCtorWithFactory.integer(value: 1);
+    expect(other.copyWith(value: 2).value, 2);
+  });
+
   test('ClassicUnspecifiedOuter', () {
     // regression https://github.com/rrousselGit/freezed/issues/1223
 
